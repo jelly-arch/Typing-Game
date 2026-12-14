@@ -63,10 +63,18 @@ test("RhythmClock classifies positive and negative judgement boundaries", () => 
   assert.equal(clock.judge(10.15).judgement, "PERFECT");
   assert.equal(clock.judge(10.151).judgement, "GOOD");
   assert.equal(clock.judge(10.30).judgement, "GOOD");
-  assert.equal(clock.judge(10.301).judgement, "OFFBEAT");
+  assert.equal(clock.judge(10.301).judgement, "GOOD");
   assert.equal(clock.judge(10.33).judgement, "PERFECT");
   assert.equal(clock.judge(10.329).judgement, "GOOD");
   assert.equal(clock.judge(10.179).judgement, "GOOD");
+});
+
+test("125 BPM nearest-beat timing cannot reach the documented OFFBEAT threshold", () => {
+  const clock = new RhythmClock({ bpm: 125 });
+  clock.start(10);
+  const midpoint = clock.judge(10.24);
+  assert.equal(Math.round(Math.abs(midpoint.offsetMs)), 240);
+  assert.equal(midpoint.judgement, "GOOD");
 });
 
 test("RhythmClock handles beat wraparound and pause/resume without scheduler state", () => {
