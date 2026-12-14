@@ -153,10 +153,22 @@ function endGame(){
  $('endMessage').textContent=elapsed>35?'Impressive run. The network remembers your signal.':'The city swallowed your signal. Recalibrate and try again.';
  $('endScreen').classList.remove('hidden');
 }
-function startGame(){
- if(!startMusic())return;
- score=combo=bestCombo=correct=misses=perfects=totalInputs=0;words=[];particles=[];lasers=[];bursts=[];elapsed=0;spawnTimer=0;spawnEvery=1.65;shake=0;lastBeat=-1;
- gameState='playing';runStart=performance.now();$('startScreen').classList.add('hidden');$('endScreen').classList.add('hidden');updateHUD();lastFrame=performance.now();requestAnimationFrame(loop);
+async function startGame(){
+ const startBtn=$('startBtn'),restartBtn=$('restartBtn');
+ startBtn.disabled=true;restartBtn.disabled=true;
+ try{
+  if(!await startMusic())throw new Error('Audio could not be started');
+  score=combo=bestCombo=correct=misses=perfects=totalInputs=0;words=[];particles=[];lasers=[];bursts=[];elapsed=0;spawnTimer=spawnEvery;spawnEvery=1.65;shake=0;lastBeat=-1;
+  gameState='playing';runStart=performance.now();$('startScreen').classList.add('hidden');$('endScreen').classList.add('hidden');updateHUD();
+  spawnWord();
+  lastFrame=performance.now();
+  requestAnimationFrame(loop);
+ }catch(error){
+  console.error('Game start failed:',error);
+  showJudge('SYSTEM START ERROR','#ff315b');
+ }finally{
+  startBtn.disabled=false;restartBtn.disabled=false;
+ }
 }
 function drawBackground(dt){
  ctx.fillStyle='#050711';ctx.fillRect(0,0,W,H);
