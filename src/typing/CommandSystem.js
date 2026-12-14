@@ -44,12 +44,13 @@ export class CommandSystem {
 
     const normalized = typeof key === "string" ? key.toUpperCase() : "";
     const snapshot = this.typingSystem.snapshot();
-    if (
+    const isExpectedFirstCharacter =
       snapshot &&
       snapshot.index === 0 &&
       /^[A-Z]$/.test(normalized) &&
-      this.activeCommand.action !== "SHIELD"
-    ) {
+      normalized === snapshot.word[0];
+
+    if (isExpectedFirstCharacter && this.activeCommand.action !== "SHIELD") {
       const lock = this.targetingSystem.lockFirstAvailable(this.activeTargets);
       if (!lock.ok) return { type: "INPUT_BLOCKED", reason: lock.reason };
     }
