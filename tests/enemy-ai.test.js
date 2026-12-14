@@ -107,3 +107,36 @@ test("EnemyAI validates registrations and resets all run-scoped schedules", () =
   ai.reset();
   assert.deepEqual(ai.snapshot(), []);
 });
+
+test("EnemyAI intents resolve shield-first damage and stop the run on defeat", () => {
+  const ai = new EnemyAI();
+  const state = new GameState();
+  state.start();
+  const player = new Player({ startingHp: 8, startingShield: 5 });
+  const scout = new Enemy({ id: "scout-1", type: "SCOUT" });
+  const combat = new CombatSystem({ player, enemies: [scout], gameState: state });
+  ai.register(scout);
+
+  const [firstIntent] = ai.update(4, [snapshot(scout)]);
+  const firstAttack = combat.resolveEnemyAttack({
+    enemyId: firstIntent.enemyId,
+    attackId: firstIntent.attackId,
+  });
+  assert.equal(firstAttack.shieldDamage, 5);
+  assert.equal(firstAttack.hpDamage, 3);
+  assert.equal(player.hp, 5);
+  assert.equal(state.value, "PLAYING");
+
+  const [secondIntent] = ai.update(8, [snapshot(scout)]);
+  const secondAttack = combat.resolveEnemyAttack({
+    enemyId: secondIntent.enemyId,
+    attackId: secondIntent.attackId,
+  });
+  assert.equal(secondAttack.hpDamage, 5);
+  assert.equal(player.hp, 0);
+  assert.equal(state.value, "DEFEAT");
+  assert.equal(combat.resolveEnemyAttack({
+    enemyId: secondIntent.enemyId,
+    attackId: secondIntent.attackId,
+  }).reason, "game-not-playing");
+});
