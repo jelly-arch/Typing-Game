@@ -113,9 +113,18 @@ function scheduleBeat(t,beatIndex){
  const bar=beatIndex%4;if(bar===0||bar===2)kick(t);if(bar===1||bar===3)snare(t);hat(t,bar===3);bass(t,beatIndex);
  if(bar===0){tone(t,440,.055,'square',.025);gridPulse=1;}
 }
-function startMusic(){
- if(!audio&&!initAudio())return false;audio.resume();beatOrigin=audio.currentTime+.12;nextNoteTime=beatOrigin;beatCount=0;
- schedulerTimer=setInterval(()=>{while(nextNoteTime<audio.currentTime+.12){scheduleBeat(nextNoteTime,beatCount);nextNoteTime+=BEAT;beatCount++;}},25);
+async function startMusic(){
+ if(!audio&&!initAudio())return false;
+ try{
+  if(audio.state!=='running')await audio.resume();
+  beatOrigin=audio.currentTime+.12;nextNoteTime=beatOrigin;beatCount=0;
+  if(schedulerTimer)clearInterval(schedulerTimer);
+  schedulerTimer=setInterval(()=>{while(nextNoteTime<audio.currentTime+.12){scheduleBeat(nextNoteTime,beatCount);nextNoteTime+=BEAT;beatCount++;}},25);
+  return true;
+ }catch(error){
+  console.error('Audio start failed:',error);
+  return false;
+ }
 }
 function stopMusic(){if(schedulerTimer){clearInterval(schedulerTimer);schedulerTimer=null;}if(audio&&audio.state!=='closed')audio.suspend();}
 function beatInfo(){
