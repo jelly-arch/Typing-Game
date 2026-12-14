@@ -10,6 +10,7 @@ export class Player {
     this.maxEnergy = config.maxEnergy;
     this.energy = config.startingEnergy;
     this.damageTaken = 0;
+    this.hpDamageTaken = 0;
     this.damageAbsorbed = 0;
   }
 
@@ -26,6 +27,7 @@ export class Player {
       maxEnergy: this.maxEnergy,
       energy: this.energy,
       damageTaken: this.damageTaken,
+      hpDamageTaken: this.hpDamageTaken,
       damageAbsorbed: this.damageAbsorbed,
     });
   }
