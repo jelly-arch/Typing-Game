@@ -108,7 +108,7 @@ The initial command set contains three action types.
 
 Commands are semantic actions, not merely different words in a shared score counter. The command type must be explicit in the command definition and must resolve through the combat system.
 
-The GUARDIAN's active shield completely blocks ATTACK: an ATTACK against a shielded GUARDIAN causes no shield or HP damage. Only HACK reduces that shield. Once the shield reaches zero, normal ATTACK damage applies. A blocked ATTACK is still a completed command for command-completion scoring and rhythm feedback, but it has no combat damage effect. This makes HACK the required tactical counter rather than an optional, weaker alternative.
+The GUARDIAN's active shield completely blocks ATTACK: an ATTACK against a shielded GUARDIAN causes no shield or HP damage. Only HACK reduces that shield. Once the shield reaches zero, normal ATTACK damage applies. A blocked ATTACK is still a completed command: it increments command completion and combo, and grants the normal score and rhythm-energy reward, but it has no combat damage effect. This makes HACK the required tactical counter rather than an optional, weaker alternative.
 
 The word library should provide multiple words per command category, with controlled length and difficulty. Words should be selected to avoid ambiguous target locking where possible.
 
