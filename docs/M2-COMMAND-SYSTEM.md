@@ -3,14 +3,14 @@
 - **Milestone:** M2 — Command System
 - **Branch:** `feat/m2-command-system`
 - **Base:** M1 merge commit `774d87f86caa8913887940b8298d9789aefa2ad4`
-- **Status:** In progress
+- **Status:** Accepted
 - **Design authority:** GDD v1.0 §7–8; Implementation Specification v0.2 §6–7 and §10
 
 ## 1. Goal
 
 Connect deterministic typing progress, stable target locking, authoritative rhythm judgement, and the M1 `CombatSystem` into one command-resolution pipeline.
 
-M2 does not replace the existing Canvas/audio prototype. It adds independently testable ES modules first; browser input/rendering integration and manual browser acceptance remain explicit acceptance work and must not be inferred from unit-test success.
+M2 adds independently testable ES modules and integrates browser keyboard/mobile input and rendering into the existing Canvas/audio prototype. Automated tests and manual browser acceptance are recorded as separate evidence; unit-test success alone is not treated as browser acceptance.
 
 ## 2. Resolution contract
 
@@ -61,35 +61,31 @@ The approved initial tempo is 125 BPM (480 ms per beat). Judgement is measured a
 - `OFFBEAT`: absolute offset > 210 ms, up to the 240 ms midpoint.
 - `MISS`: wrong input, timeout, or failed command; no successful command is resolved.
 
-Exactly 150 ms belongs to PERFECT; exactly 210 ms belongs to GOOD. Automated tests cover both positive and negative boundaries, the midpoint, and beat wraparound. The same contract is recorded in GDD v1.0 and Implementation Specification v0.2.
+Exactly 150 ms belongs to PERFECT; exactly 210 ms belongs to GOOD. Automated tests cover both positive and negative boundaries, the midpoint, and beat wraparound. The same contract is recorded in GDD v1.0 and Implementation Specification v0.2. The 210 ms GOOD ceiling was explicitly approved by the project owner.
 
-## 5. Current implementation boundary
+## 5. Implemented scope
 
-Implemented on this branch:
 - Word library and semantic action mapping.
 - Deterministic typing progress and one-shot completion.
 - First-correct-character target lock.
 - Rhythm clock with BPM, signed nearest-beat offset, threshold epsilon, and pause/resume.
 - Command orchestration into M1 CombatSystem.
 - Browser keyboard and mobile letter input routed through CommandSystem in `index.html`.
-- Prototype falling words now represent ATTACK / HACK / SHIELD command words; score, combo, energy, and combat effects resolve at full-word completion rather than per character.
-- A lightweight enemy status panel and visible current command/target indicator.
+- Prototype falling words represent ATTACK / HACK / SHIELD command words; score, combo, energy, and combat effects resolve at full-word completion rather than per character.
+- Lightweight enemy status panel and visible current command/target indicator.
 - RhythmClock starts from the same `beatOrigin` as the Web Audio scheduler.
-- Native Node tests for typing, targeting, timing, and command-to-combat resolution; CI also syntax-checks the inline browser module.
+- Native Node tests cover typing, targeting, timing, and command-to-combat resolution; CI also syntax-checks the inline browser module.
 
-Not yet accepted:
-- Manual browser acceptance reported passed by the project owner for command selection, target lock visibility, full-word completion, AudioContext alignment, mobile input, and restart.
-- The approved 210 ms GOOD ceiling is covered by deterministic positive/negative boundary tests; the project owner approved this balance rule.
-- Enemy attack scheduling and richer arena behavior remain later milestone work, not silently included in M2.
+## 6. Acceptance evidence
 
-## 6. M2 exit criteria
-
-- [x] Rhythm judgement windows resolved and documented consistently in GDD + implementation spec.
-- [x] Browser keyboard/mobile input routes through CommandSystem; legacy per-character combat scoring has been removed.
-- [x] ATTACK/HACK target lock and command progress are surfaced in the browser UI.
-- [x] SHIELD resolves without an enemy target.
-- [x] Rhythm is judged only once on full-word completion using AudioContext time.
+- [x] Automated tests: 34/34 Node tests passed on the final M2 HEAD.
+- [x] Browser entry module syntax check passed on the final M2 HEAD.
+- [x] Project owner reports manual browser acceptance passed for command selection, target lock visibility, full-word completion, AudioContext alignment, mobile input, and restart.
+- [x] Rhythm judgement windows are consistent across GDD v1.0, Implementation Specification v0.2, RhythmClock, and positive/negative boundary tests.
 - [x] CombatSystem remains the only combat-stat mutation authority.
-- [x] Automated tests cover timing, wrong/non-letter input, target invalidation, one-shot completion, and all three actions.
-- [x] Rhythm window is resolved and documented in GDD + implementation spec.
-- [x] User reports browser acceptance passed on the supported browser/device baseline.
+- [x] SHIELD resolves without an enemy target.
+- [x] Rhythm is judged once on full-word completion using AudioContext time.
+
+## 7. Deferred to M3
+
+Enemy attack scheduling, enemy AI, wave pacing, and the complete arena loop are intentionally outside M2 and remain subsequent milestone work.
