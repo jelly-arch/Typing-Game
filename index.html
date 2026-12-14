@@ -57,7 +57,7 @@ button:active{transform:translateY(0)}
 #commandInfo{position:fixed;z-index:4;left:18px;bottom:clamp(80px,13vh,122px);display:flex;flex-direction:column;gap:5px;padding:8px 11px;border-left:2px solid var(--cyan);background:rgba(5,12,26,.7);font-size:10px;letter-spacing:.12em;color:#b6cce2;pointer-events:none}
 #currentCommand{color:var(--cyan)}#currentTarget{color:var(--lime)}
 @media(max-width:650px){#enemyPanel{top:88px;left:10px;gap:4px}.enemyCard{min-width:118px;padding:5px 7px;font-size:8px}#commandInfo{left:10px;bottom:128px;font-size:8px;padding:6px 8px}}
-@media(max-width:650px){.hud{padding-top:12px}.brand small{font-size:7px}.stats{gap:10px}.stat label{font-size:7px}.stat strong{font-size:15px}#beatPanel{bottom:75px}#bottomHint{display:none}#mobileKeys{display:flex}.features{gap:5px}.feature{padding:9px 2px}.feature b{font-size:13px}.feature span{font-size:7px}}
+@media(max-width:650px){.hud{padding-top:12px}.brand small{font-size:7px}.stats{display:grid;grid-template-columns:repeat(3,auto);gap:8px 12px}.stat label{font-size:7px}.stat strong{font-size:15px}#beatPanel{bottom:75px}#bottomHint{display:none}#mobileKeys{display:flex}.features{gap:5px}.feature{padding:9px 2px}.feature b{font-size:13px}.feature span{font-size:7px}}
 </style>
 </head>
 <body>
@@ -86,7 +86,7 @@ button:active{transform:translateY(0)}
  <p class="subtitle" style="font-size:10px;margin-bottom:0">HEADPHONES RECOMMENDED · AUDIO STARTS ON CLICK</p>
  </div></div>
 <div class="overlay hidden" id="endScreen"><div class="dialog">
- <div class="kicker">/// CONNECTION TERMINATED</div><h1 style="font-size:clamp(32px,7vw,54px)">RUN <span>COMPLETE</span></h1>
+ <div class="kicker">/// CONNECTION TERMINATED</div><h1 style="font-size:clamp(32px,7vw,54px)">RUN <span id="endTitle">COMPLETE</span></h1>
  <p class="subtitle" id="endMessage">Your signal has faded into the grid.</p>
  <div class="resultGrid"><div class="result"><label>FINAL SCORE</label><strong id="finalScore">0</strong></div><div class="result"><label>BEST COMBO</label><strong id="bestCombo">0</strong></div><div class="result"><label>ACCURACY</label><strong id="finalAccuracy">0%</strong></div><div class="result"><label>PERFECT BEATS</label><strong id="perfectCount">0</strong></div></div>
  <button id="restartBtn">↻ &nbsp; REBOOT SYSTEM</button>
@@ -240,7 +240,7 @@ function handleKey(key){
 }
 function endGame(outcome='timeout'){
  gameState='ended';stopMusic();$('finalScore').textContent=score.toLocaleString();$('bestCombo').textContent=bestCombo;$('finalAccuracy').textContent=(totalInputs?Math.round(correct/totalInputs*100):100)+'%';$('perfectCount').textContent=perfects;
- $('endMessage').textContent=outcome==='victory'?'ORACLE node neutralized. The breach is complete.':outcome==='defeat'?'Your firewall collapsed. The intrusion succeeded. Reboot and try again.':'The signal window has closed. Recalibrate and try again.';
+ $('endTitle').textContent=outcome==='defeat'?'TERMINATED':'COMPLETE';\n $('endMessage').textContent=outcome==='victory'?'ORACLE node neutralized. The breach is complete.':outcome==='defeat'?'Your firewall collapsed. The intrusion succeeded. Reboot and try again.':'The signal window has closed. Recalibrate and try again.';
  $('endScreen').classList.remove('hidden');
 }
 async function startGame(){
@@ -333,7 +333,7 @@ function loop(now){
  ctx.restore();
  requestAnimationFrame(loop);
 }
-addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.key==='Escape'&&gameState==='playing'){endGame();return;}handleKey(e.key);});
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.key==='Escape')return;handleKey(e.key);});
 const mobile=$('mobileKeys');'QWERTYUIOPASDFGHJKLZXCVBNM'.split('').forEach(k=>{const el=document.createElement('div');el.className='key';el.textContent=k;el.addEventListener('pointerdown',e=>{e.preventDefault();handleKey(k);el.classList.add('active');setTimeout(()=>el.classList.remove('active'),100);});mobile.appendChild(el);});
 $('startBtn').addEventListener('click',startGame);$('restartBtn').addEventListener('click',startGame);
 drawBackground(0);
