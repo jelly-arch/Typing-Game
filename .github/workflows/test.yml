@@ -18,3 +18,5 @@ jobs:
           node-version: 22
       - name: Run unit tests
         run: npm test
+      - name: Check browser entry syntax
+        run: npm run check:browser
