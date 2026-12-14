@@ -82,7 +82,7 @@ test("RhythmClock handles beat wraparound and pause/resume without scheduler sta
   clock.start(5);
   assert.equal(clock.judge(5.48).beatIndex, 1);
   clock.pause(5.20);
-  assert.equal(clock.snapshot(20).elapsedSeconds, 0.20);
+  assert.ok(Math.abs(clock.snapshot(20).elapsedSeconds - 0.20) < 1e-9);
   clock.resume(20);
   assert.equal(clock.judge(20.28).beatIndex, 1);
   assert.equal(clock.judge(20.28).judgement, "PERFECT");
