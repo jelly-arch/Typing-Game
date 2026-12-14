@@ -51,6 +51,9 @@ test("ATTACK is blocked by GUARDIAN shield until HACK removes it", () => {
   });
   assert.equal(blocked.appliedAmount, 0);
   assert.equal(blocked.event.type, "ENEMY_ATTACK_BLOCKED_BY_SHIELD");
+  assert.equal(blocked.energyGained, 10);
+  assert.equal(blocked.scoreAwarded, 104);
+  assert.equal(blocked.combo, 1);
   assert.equal(guardian.shield, 40);
   assert.equal(guardian.hp, 60);
 
