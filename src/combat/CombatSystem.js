@@ -188,6 +188,7 @@ export class CombatSystem {
     this.player.hp = result.hp;
     this.player.shield = result.shield;
     this.player.damageTaken += enemy.attackDamage;
+    this.player.hpDamageTaken += result.hpDamage;
     this.player.damageAbsorbed += result.shieldDamage;
 
     if (result.defeated) this.gameState.defeat();
