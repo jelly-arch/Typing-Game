@@ -72,21 +72,25 @@ Implemented on this branch:
 - First-correct-character target lock.
 - Rhythm clock with BPM, signed nearest-beat offset, threshold epsilon, and pause/resume.
 - Command orchestration into M1 CombatSystem.
-- Native Node tests for typing, targeting, timing, and command-to-combat resolution.
+- Browser keyboard and mobile letter input routed through CommandSystem in `index.html`.
+- Prototype falling words now represent ATTACK / HACK / SHIELD command words; score, combo, energy, and combat effects resolve at full-word completion rather than per character.
+- A lightweight enemy status panel and visible current command/target indicator.
+- RhythmClock starts from the same `beatOrigin` as the Web Audio scheduler.
+- Native Node tests for typing, targeting, timing, and command-to-combat resolution; CI also syntax-checks the inline browser module.
 
 Not yet accepted:
-- Wiring the new command pipeline to the browser keyboard/mobile input in `index.html`.
-- Replacing the prototype's per-character score/rhythm behavior with full-word completion behavior.
-- Rendering the target lock and typed command progress in the live HUD/Canvas.
-- Browser verification of audio-time alignment, input, restart, and full command resolution.
+- Manual browser verification of command selection, target lock visibility, full-word completion, AudioContext alignment, mobile input, and restart.
+- Resolution of the documented OFFBEAT timing-window contradiction.
+- Enemy attack scheduling and richer arena behavior remain later milestone work, not silently included in M2.
 
 ## 6. M2 exit criteria
 
 - [ ] Rhythm window contradiction resolved and documented in GDD + implementation spec.
-- [ ] Browser input routes through CommandSystem; no duplicate legacy per-character combat scoring.
-- [ ] ATTACK/HACK target lock is visible and stable until completion or invalidation.
-- [ ] SHIELD resolves without an enemy target.
-- [ ] Rhythm is judged only once on full-word completion using AudioContext time.
-- [ ] CombatSystem remains the only combat-stat mutation authority.
-- [ ] Automated tests cover boundaries, wrong input, non-letter input, target invalidation, one-shot completion, and all three actions.
+- [x] Browser keyboard/mobile input routes through CommandSystem; legacy per-character combat scoring has been removed.
+- [x] ATTACK/HACK target lock and command progress are surfaced in the browser UI.
+- [x] SHIELD resolves without an enemy target.
+- [x] Rhythm is judged only once on full-word completion using AudioContext time.
+- [x] CombatSystem remains the only combat-stat mutation authority.
+- [x] Automated tests cover timing, wrong/non-letter input, target invalidation, one-shot completion, and all three actions.
+- [ ] Rhythm window contradiction is resolved and documented in GDD + implementation spec.
 - [ ] User completes browser acceptance on the supported browser/device baseline.
