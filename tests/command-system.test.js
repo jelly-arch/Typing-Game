@@ -149,8 +149,8 @@ test("CommandSystem resolves HACK against the locked GUARDIAN target", () => {
 test("SHIELD commands resolve without an enemy target", () => {
   const { commands, combat } = createCommandHarness();
   commands.begin("GUARD", []);
-  for (const letter of "GUAR") commands.handleKey(letter, 0.24);
-  const result = commands.handleKey("D", 0.24);
+  for (const letter of "GUAR") commands.handleKey(letter, 0.20);
+  const result = commands.handleKey("D", 0.20);
   assert.equal(result.type, "COMMAND_RESOLVED");
   assert.equal(result.targetId, null);
   assert.equal(result.rhythm.judgement, "GOOD");
