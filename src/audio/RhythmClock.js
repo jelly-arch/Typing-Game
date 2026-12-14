@@ -1,6 +1,7 @@
 const JUDGEMENT_WINDOWS = Object.freeze({
   perfectMs: 150,
   goodMs: 300,
+  boundaryEpsilonMs: 1e-7,
 });
 
 export class RhythmClock {
@@ -31,6 +32,7 @@ export class RhythmClock {
     this.#assertRunning();
     this.#assertTime(nowSeconds);
     if (this.pausedAt !== null) {
+      if (nowSeconds < this.pausedAt) throw new RangeError("resume time cannot precede pause time");
       this.pausedDuration += nowSeconds - this.pausedAt;
       this.pausedAt = null;
     }
@@ -69,9 +71,10 @@ export class RhythmClock {
   judge(nowSeconds) {
     const beat = this.getBeatInfo(nowSeconds);
     const distance = Math.abs(beat.offsetMs);
+    const epsilon = JUDGEMENT_WINDOWS.boundaryEpsilonMs;
     let judgement = "OFFBEAT";
-    if (distance <= JUDGEMENT_WINDOWS.perfectMs) judgement = "PERFECT";
-    else if (distance <= JUDGEMENT_WINDOWS.goodMs) judgement = "GOOD";
+    if (distance <= JUDGEMENT_WINDOWS.perfectMs + epsilon) judgement = "PERFECT";
+    else if (distance <= JUDGEMENT_WINDOWS.goodMs + epsilon) judgement = "GOOD";
     return Object.freeze({ judgement, offsetMs: beat.offsetMs, beatIndex: beat.beatIndex });
   }
 
