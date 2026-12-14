@@ -240,7 +240,8 @@ function handleKey(key){
 }
 function endGame(outcome='timeout'){
  gameState='ended';stopMusic();$('finalScore').textContent=score.toLocaleString();$('bestCombo').textContent=bestCombo;$('finalAccuracy').textContent=(totalInputs?Math.round(correct/totalInputs*100):100)+'%';$('perfectCount').textContent=perfects;
- $('endTitle').textContent=outcome==='defeat'?'TERMINATED':'COMPLETE';\n $('endMessage').textContent=outcome==='victory'?'ORACLE node neutralized. The breach is complete.':outcome==='defeat'?'Your firewall collapsed. The intrusion succeeded. Reboot and try again.':'The signal window has closed. Recalibrate and try again.';
+ $('endTitle').textContent=outcome==='defeat'?'TERMINATED':'COMPLETE';
+ $('endMessage').textContent=outcome==='victory'?'ORACLE node neutralized. The breach is complete.':outcome==='defeat'?'Your firewall collapsed. The intrusion succeeded. Reboot and try again.':'The signal window has closed. Recalibrate and try again.';
  $('endScreen').classList.remove('hidden');
 }
 async function startGame(){
