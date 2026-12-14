@@ -1,10 +1,10 @@
-name: M1 Combat Core Tests
+name: Core Tests
 
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/m1-combat-core]
+    branches: [main, 'feat/**']
 
 jobs:
   test:
@@ -18,3 +18,5 @@ jobs:
           node-version: 22
       - name: Run unit tests
         run: npm test
+      - name: Check browser entry syntax
+        run: npm run check:browser

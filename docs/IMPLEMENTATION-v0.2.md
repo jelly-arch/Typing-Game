@@ -179,7 +179,13 @@ RhythmClock is the only authoritative source of beat position and completion jud
 - It does not award score, energy, or damage.
 - Audio scheduling and visual beat display must share the same timing origin.
 
-Rhythm judgement is calculated once when a command completes. Tests must cover offsets immediately before, at, and after each threshold, including negative offsets and beat wraparound.
+Rhythm judgement is calculated once when a command completes against the nearest beat. At the initial 125 BPM, a beat is 480 ms and the maximum absolute nearest-beat offset is 240 ms. The judgement windows are:
+- PERFECT: absolute offset ≤ 150 ms.
+- GOOD: absolute offset > 150 ms and ≤ 210 ms.
+- OFFBEAT: absolute offset > 210 ms (up to the 240 ms nearest-beat midpoint).
+- MISS: wrong input, timeout, or failed command; it does not enter the successful rhythm judgement bands.
+
+The boundaries are inclusive at exactly 150 ms and 210 ms respectively. RhythmClock uses a small numeric epsilon only to absorb floating-point representation noise at a boundary; it must not materially widen the windows. Tests cover positive and negative offsets immediately before, at, and after each threshold, plus midpoint and beat wraparound.
 
 ## 8. Enemy AI and Wave Direction
 

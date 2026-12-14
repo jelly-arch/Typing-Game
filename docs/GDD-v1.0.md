@@ -130,11 +130,11 @@ Initial judgement windows:
 | Judgement | Completion offset from nearest beat | Effect |
 |---|---:|---|
 | PERFECT | ±150 ms | 1.5× action output; 15 energy |
-| GOOD | greater than 150 ms and up to ±300 ms | 1.0× action output; 10 energy |
-| OFFBEAT | greater than ±300 ms | 0.8× action output; 5 energy |
+| GOOD | greater than 150 ms and up to ±210 ms | 1.0× action output; 10 energy |
+| OFFBEAT | greater than ±210 ms | 0.8× action output; 5 energy |
 | MISS | wrong input, timeout, or failed command | No successful action; apply penalty |
 
-Boundary comparisons must be deterministic and covered by automated tests. The exact treatment of an input exactly on a boundary must be specified in code and tests.
+At the initial 125 BPM (480 ms per beat), judgement uses the nearest beat, so the maximum absolute offset is 240 ms. The ±210 ms GOOD ceiling therefore leaves a reachable 30 ms OFFBEAT region on either side of the midpoint. Boundary comparisons are inclusive at exactly ±150 ms for PERFECT and exactly ±210 ms for GOOD; values beyond those boundaries move to the next judgement band. Comparisons must be deterministic and covered by positive- and negative-offset automated tests.
 
 The player is judged when a complete command is submitted, not on every individual letter. This keeps the central skill loop legible: type the command, then land its completion near the beat.
 
