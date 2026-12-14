@@ -57,24 +57,26 @@ test("TargetingSystem locks the first living target and keeps the lock stable", 
   assert.equal(targeting.getCurrentTarget([targets[0], targets[2]]), null);
 });
 
-test("RhythmClock classifies positive and negative judgement boundaries", () => {
+test("RhythmClock classifies PERFECT, GOOD, and OFFBEAT at positive and negative boundaries", () => {
   const clock = new RhythmClock({ bpm: 125 });
   clock.start(10);
+
+  // Positive side of beat 0.
   assert.equal(clock.judge(10.15).judgement, "PERFECT");
   assert.equal(clock.judge(10.151).judgement, "GOOD");
-  assert.equal(clock.judge(10.30).judgement, "GOOD");
-  assert.equal(clock.judge(10.301).judgement, "GOOD");
+  assert.equal(clock.judge(10.21).judgement, "GOOD");
+  assert.equal(clock.judge(10.211).judgement, "OFFBEAT");
+
+  // Negative side of beat 1 (at 10.48 seconds).
   assert.equal(clock.judge(10.33).judgement, "PERFECT");
   assert.equal(clock.judge(10.329).judgement, "GOOD");
-  assert.equal(clock.judge(10.179).judgement, "GOOD");
-});
+  assert.equal(clock.judge(10.27).judgement, "GOOD");
+  assert.equal(clock.judge(10.269).judgement, "OFFBEAT");
 
-test("125 BPM nearest-beat timing cannot reach the documented OFFBEAT threshold", () => {
-  const clock = new RhythmClock({ bpm: 125 });
-  clock.start(10);
+  // The midpoint between beats is 240 ms from either nearest beat.
   const midpoint = clock.judge(10.24);
   assert.equal(Math.round(Math.abs(midpoint.offsetMs)), 240);
-  assert.equal(midpoint.judgement, "GOOD");
+  assert.equal(midpoint.judgement, "OFFBEAT");
 });
 
 test("RhythmClock handles beat wraparound and pause/resume without scheduler state", () => {
