@@ -127,7 +127,7 @@ CombatSystem is the only authority allowed to mutate combat values.
 2. Validate the target exists and is alive.
 3. Compute base damage × rhythm multiplier.
 4. If the target has active protection, ATTACK is blocked completely and causes no shield or HP damage. For GUARDIAN, only HACK can reduce its shield. Once protection reaches zero, ATTACK applies rhythm-scaled damage to HP.
-5. A blocked ATTACK remains a completed typed command for completion score and rhythm feedback, but applies no combat damage. Award score/energy/combo according to the command-completion policy.
+5. A blocked ATTACK remains a completed typed command: it increments command completion and combo and receives the normal score and rhythm-energy reward, but applies no combat damage.
 6. Emit combat events for renderer/UI/audio feedback.
 7. If target HP reaches zero, mark it defeated exactly once.
 
