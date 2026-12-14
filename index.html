@@ -50,6 +50,13 @@ button:active{transform:translateY(0)}
 #mobileKeys{position:fixed;z-index:6;bottom:14px;left:0;right:0;display:none;justify-content:center;gap:5px;padding:0 8px}
 .key{width:clamp(25px,8vw,42px);height:43px;border:1px solid rgba(53,246,255,.35);background:rgba(5,15,28,.78);color:#c9faff;display:grid;place-items:center;font-size:13px}
 .key.active{background:var(--cyan);color:#06111a}
+#enemyPanel{position:fixed;z-index:4;top:105px;left:clamp(12px,2vw,28px);display:flex;flex-direction:column;gap:7px;max-width:210px;pointer-events:none}
+.enemyCard{min-width:150px;padding:7px 10px;border:1px solid rgba(53,246,255,.25);background:rgba(5,12,26,.78);font-size:10px;letter-spacing:.08em;color:#a8bdd5;text-shadow:0 0 8px rgba(53,246,255,.25)}
+.enemyCard.target{border-color:var(--lime);color:var(--lime);box-shadow:0 0 12px rgba(198,255,77,.18)}
+.enemyCard.defeated{opacity:.35;text-decoration:line-through}
+#commandInfo{position:fixed;z-index:4;left:18px;bottom:clamp(80px,13vh,122px);display:flex;flex-direction:column;gap:5px;padding:8px 11px;border-left:2px solid var(--cyan);background:rgba(5,12,26,.7);font-size:10px;letter-spacing:.12em;color:#b6cce2;pointer-events:none}
+#currentCommand{color:var(--cyan)}#currentTarget{color:var(--lime)}
+@media(max-width:650px){#enemyPanel{top:88px;left:10px;gap:4px}.enemyCard{min-width:118px;padding:5px 7px;font-size:8px}#commandInfo{left:10px;bottom:128px;font-size:8px;padding:6px 8px}}
 @media(max-width:650px){.hud{padding-top:12px}.brand small{font-size:7px}.stats{gap:10px}.stat label{font-size:7px}.stat strong{font-size:15px}#beatPanel{bottom:75px}#bottomHint{display:none}#mobileKeys{display:flex}.features{gap:5px}.feature{padding:9px 2px}.feature b{font-size:13px}.feature span{font-size:7px}}
 </style>
 </head>
@@ -64,6 +71,8 @@ button:active{transform:translateY(0)}
   <div class="stat"><label>BPM</label><strong>125</strong></div>
  </div>
 </div>
+<div id="enemyPanel" aria-live="polite"></div>
+<div id="commandInfo"><span id="currentCommand">COMMAND // WAITING</span><span id="currentTarget">TARGET // NONE</span></div>
 <div id="beatPanel"><div id="beatRing"></div><div id="beatLabel">SYNC // 125 BPM · 4/4</div><div id="beatTrack"><div id="beatFill"></div></div></div>
 <div id="judgement"></div><div id="bottomHint">TYPE THE NEXT LETTER · FIRST MATCHING KEY LOCKS TARGET · PERFECT ±150ms</div>
 <div id="mobileKeys"></div>
@@ -80,16 +89,24 @@ button:active{transform:translateY(0)}
  <div class="resultGrid"><div class="result"><label>FINAL SCORE</label><strong id="finalScore">0</strong></div><div class="result"><label>BEST COMBO</label><strong id="bestCombo">0</strong></div><div class="result"><label>ACCURACY</label><strong id="finalAccuracy">0%</strong></div><div class="result"><label>PERFECT BEATS</label><strong id="perfectCount">0</strong></div></div>
  <button id="restartBtn">↻ &nbsp; REBOOT SYSTEM</button>
  </div></div>
-<script>
+<script type="module">
+import { GameState } from "./src/core/GameState.js";
+import { Player } from "./src/entities/Player.js";
+import { Enemy } from "./src/entities/Enemy.js";
+import { CombatSystem } from "./src/combat/CombatSystem.js";
+import { RhythmClock } from "./src/audio/RhythmClock.js";
+import { WordLibrary } from "./src/typing/WordLibrary.js";
+import { CommandSystem } from "./src/typing/CommandSystem.js";
 (()=>{
 'use strict';
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const $=id=>document.getElementById(id);
-const BPM=125,BEAT=60/BPM,PERFECT_WINDOW=.150,WORDS=['CYBER','MATRIX','SYNTH','NEON','PULSE','HACK','GLITCH','QUANTUM','VECTOR','PROXY','CIPHER','LASER','NEXUS','CIRCUIT','PHOTON','BYTE','GHOST','SIGNAL','FUTURE','STATIC'];
+const BPM=125,BEAT=60/BPM;
 let W=innerWidth,H=innerHeight,dpr=1,lastFrame=0,gameState='ready',audio=null,master=null,noiseBuffer=null;
 let score=0,combo=0,bestCombo=0,correct=0,misses=0,perfects=0,totalInputs=0,words=[];
 let particles=[],lasers=[],bursts=[],stars=[],spawnTimer=0,spawnEvery=1.65,lastBeat=-1,beatPulse=0,shake=0,elapsed=0,runStart=0;
 let nextNoteTime=0,schedulerTimer=null,beatOrigin=0,beatCount=0,gridPulse=0,judgementTimer=0;
+let gameStateModel=null,playerModel=null,enemyModels=[],combatSystem=null,rhythmClock=null,commandSystem=null,commandWordLibrary=null,activeCommandWord=null;
 const colors=['#35f6ff','#ff3cac','#c6ff4d','#a78bfa'];
 function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H,z:Math.random()*1.8+.2,a:Math.random()*.6+.15}));}
 addEventListener('resize',resize);resize();
@@ -126,40 +143,100 @@ async function startMusic(){
   return false;
  }
 }
-function stopMusic(){if(schedulerTimer){clearInterval(schedulerTimer);schedulerTimer=null;}if(audio&&audio.state!=='closed')audio.suspend();}
+function stopMusic(){if(schedulerTimer){clearInterval(schedulerTimer);schedulerTimer=null;}if(rhythmClock)rhythmClock.stop();if(audio&&audio.state!=='closed')audio.suspend();}
 function beatInfo(){
- if(!audio||!beatOrigin)return {phase:0,delta:1,beat:0};const now=audio.currentTime;const n=(now-beatOrigin)/BEAT;const nearest=Math.round(n);const phase=((n%1)+1)%1;const delta=(n-nearest)*BEAT;return {phase,delta,beat:nearest};
+ if(!audio||!rhythmClock)return {phase:0,delta:1,beat:0};
+ const beat=rhythmClock.getBeatInfo(audio.currentTime);
+ return {phase:beat.phase,delta:beat.offsetMs/1000,beat:beat.beatIndex};
 }
 function playCorrect(perfect){if(!audio)return;const t=audio.currentTime;tone(t,perfect?1150:880,.085,'sine',.13);tone(t+.025,perfect?1720:1320,.07,'triangle',.055);}
 function playWrong(){if(!audio)return;const t=audio.currentTime;noiseHit(t,.17,.22,350);tone(t,95,.2,'sawtooth',.12,-55);}
 function spawnWord(){
- const word=WORDS[Math.floor(Math.random()*WORDS.length)];const size=Math.max(19,Math.min(30,W*.027));const width=word.length*size*.68;
- words.push({word,index:0,x:30+Math.random()*Math.max(20,W-width-60),y:-30, speed:38+Math.random()*19+Math.min(elapsed*.45,28),size,color:colors[Math.floor(Math.random()*colors.length)],locked:false,glow:0});
+ const definitions=commandWordLibrary.list();
+ const definition=definitions[Math.floor(Math.random()*definitions.length)];
+ const word=definition.word;const size=Math.max(19,Math.min(30,W*.027));const width=word.length*size*.68;
+ words.push({word,action:definition.action,index:0,x:30+Math.random()*Math.max(20,W-width-60),y:-30,speed:38+Math.random()*19+Math.min(elapsed*.45,28),size,color:definition.action==='ATTACK'?'#35f6ff':definition.action==='HACK'?'#ff3cac':'#c6ff4d',locked:false,glow:0});
 }
-function updateHUD(){ $('score').textContent=String(score).padStart(6,'0');$('combo').textContent=combo;$('accuracy').textContent=(totalInputs?Math.round(correct/totalInputs*100):100)+'%';}
+function updateHUD(){
+ if(combatSystem){score=combatSystem.score;combo=combatSystem.combo;}
+ $('score').textContent=String(score).padStart(6,'0');$('combo').textContent=combo;
+ $('accuracy').textContent=(totalInputs?Math.round(correct/totalInputs*100):100)+'%';
+ renderCommandInfo();
+}
+function getTargetCandidates(action){
+ const alive=enemyModels.filter(enemy=>enemy.isAlive);
+ alive.sort((a,b)=>{
+  if(action==='HACK'&&a.shield!==b.shield)return b.shield-a.shield;
+  if(action==='ATTACK'&&(a.shield>0)!==(b.shield>0))return Number(a.shield>0)-Number(b.shield>0);
+  return a.attackInterval-b.attackInterval;
+ });
+ return alive.map(enemy=>enemy.snapshot());
+}
+function renderEnemyPanel(){
+ const panel=$('enemyPanel');panel.replaceChildren();
+ const targetId=commandSystem?.snapshot().target.targetId??null;
+ for(const enemy of enemyModels){
+  const card=document.createElement('div');
+  card.className='enemyCard'+(enemy.id===targetId?' target':'')+(!enemy.isAlive?' defeated':'');
+  card.textContent=enemy.isAlive?enemy.type+'  HP '+enemy.hp+(enemy.shield>0?'  SH '+enemy.shield:'')+'  DMG '+enemy.attackDamage:enemy.type+'  DEFEATED';
+  panel.appendChild(card);
+ }
+}
+function renderCommandInfo(){
+ const command=commandSystem?.snapshot().command;
+ const targetId=commandSystem?.snapshot().target.targetId??null;
+ $('currentCommand').textContent=command?('COMMAND // '+command.word+'  '+command.index+'/'+command.word.length):'COMMAND // WAITING';
+ const target=enemyModels.find(enemy=>enemy.id===targetId);
+ $('currentTarget').textContent='TARGET // '+(target?target.type+' · '+target.id:'NONE');
+ renderEnemyPanel();
+}
 function showJudge(text,color='#c6ff4d'){const el=$('judgement');el.textContent=text;el.style.color=color;el.style.opacity='1';el.style.transform='translate(-50%,-50%) scale(1.12)';judgementTimer=.55;}
 function failCombo(){combo=0;shake=Math.max(shake,12);document.body.style.boxShadow='inset 0 0 70px rgba(255,35,65,.8)';setTimeout(()=>document.body.style.boxShadow='',170);showJudge('SIGNAL ERROR','#ff315b');}
 function burstAt(x,y,color,count=13){for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,s=45+Math.random()*180;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.35+Math.random()*.45,max:.8,size:1.5+Math.random()*3,color});}}
-function completeWord(w){
- score+=100+combo*4;bursts.push({x:w.x+w.word.length*w.size*.32,y:w.y,life:.55,max:.55,color:w.color,r:8});shake=Math.max(shake,7);burstAt(w.x+w.word.length*w.size*.32,w.y,w.color,32);
- showJudge('DATA PURGED +'+(100+combo*4),w.color);
+function completeWord(w,result){
+ bursts.push({x:w.x+w.word.length*w.size*.32,y:w.y,life:.55,max:.55,color:w.color,r:8});shake=Math.max(shake,7);burstAt(w.x+w.word.length*w.size*.32,w.y,w.color,32);
+ const label=result.rhythm.judgement+' // '+result.action;
+ showJudge(label,w.color);
 }
 function fireLaser(w,x,y){lasers.push({x1:x,y1:y,x2:w.x+w.index*w.size*.68,y2:w.y,life:.18,max:.18,color:w.color});}
 function handleKey(key){
  if(gameState!=='playing'||! /^[a-z]$/i.test(key))return;
- const letter=key.toUpperCase();let target=words.find(w=>w.locked);
- if(!target){target=words.filter(w=>w.word[0]===letter).sort((a,b)=>b.y-a.y)[0];if(target)target.locked=true;}
- totalInputs++;
- if(!target||target.word[target.index]!==letter){misses++;playWrong();failCombo();updateHUD();return;}
- const bi=beatInfo(),perfect=Math.abs(bi.delta)<=PERFECT_WINDOW;
- target.index++;target.glow=.18;correct++;combo++;bestCombo=Math.max(bestCombo,combo);if(perfect){perfects++;score+=20;showJudge('PERFECT BEAT ×2','#c6ff4d');}else{score+=10;showJudge('GOOD','#35f6ff');}
- playCorrect(perfect);const px=target.x+(target.index-1)*target.size*.68+target.size*.25;burstAt(px,target.y,perfect?'#c6ff4d':target.color,perfect?22:12);fireLaser(target, W/2,H-95);
- if(target.index>=target.word.length){completeWord(target);words=words.filter(w=>w!==target);}
- updateHUD();
+ const letter=key.toUpperCase();
+ if(!activeCommandWord){
+  const candidate=words.filter(word=>word.word[0]===letter).sort((a,b)=>b.y-a.y)[0];
+  if(!candidate){misses++;totalInputs++;combatSystem.recordMiss();playWrong();failCombo();updateHUD();return;}
+  const started=commandSystem.begin(candidate.word,getTargetCandidates(candidate.action));
+  if(!started.ok){playWrong();return;}
+  candidate.locked=true;activeCommandWord=candidate;
+ }
+ const result=commandSystem.handleKey(letter,audio.currentTime);
+ if(result.type==='INPUT_ERROR'){
+  misses++;totalInputs++;combatSystem.recordMiss();playWrong();failCombo();updateHUD();return;
+ }
+ if(result.type==='INPUT_BLOCKED'||result.type==='RESOLUTION_BLOCKED'||result.type==='RESOLUTION_FAILED'){
+  misses++;totalInputs++;combatSystem.recordMiss();playWrong();failCombo();commandSystem.reset();activeCommandWord=null;updateHUD();return;
+ }
+ if(result.type==='PROGRESS'){
+  activeCommandWord.index=commandSystem.snapshot().command.index;
+  activeCommandWord.glow=.12;renderCommandInfo();return;
+ }
+ if(result.type!=='COMMAND_RESOLVED')return;
+ const completedWord=activeCommandWord;
+ totalInputs++;correct++;if(result.rhythm.judgement==='PERFECT')perfects++;
+ playCorrect(result.rhythm.judgement==='PERFECT');
+ const px=completedWord.x+completedWord.word.length*completedWord.size*.32;
+ burstAt(px,completedWord.y,completedWord.color,24);fireLaser(completedWord,W/2,H-95);
+ completeWord(completedWord,result);
+ words=words.filter(word=>word!==completedWord);activeCommandWord=null;
+ score=combatSystem.score;combo=combatSystem.combo;bestCombo=Math.max(bestCombo,combo);
+ updateHUD();renderEnemyPanel();
+ if(enemyModels.length>0&&enemyModels.every(enemy=>!enemy.isAlive)){
+  combatSystem.completeEncounter();endGame('victory');
+ }
 }
-function endGame(){
+function endGame(outcome='timeout'){
  gameState='ended';stopMusic();$('finalScore').textContent=score.toLocaleString();$('bestCombo').textContent=bestCombo;$('finalAccuracy').textContent=(totalInputs?Math.round(correct/totalInputs*100):100)+'%';$('perfectCount').textContent=perfects;
- $('endMessage').textContent=elapsed>35?'Impressive run. The network remembers your signal.':'The city swallowed your signal. Recalibrate and try again.';
+ $('endMessage').textContent=outcome==='victory'?'ORACLE node neutralized. The breach is complete.':'The signal window has closed. Recalibrate and try again.';
  $('endScreen').classList.remove('hidden');
 }
 async function startGame(){
@@ -167,8 +244,14 @@ async function startGame(){
  startBtn.disabled=true;restartBtn.disabled=true;
  try{
   if(!await startMusic())throw new Error('Audio could not be started');
+  gameStateModel=new GameState();gameStateModel.start();playerModel=new Player();
+  enemyModels=[new Enemy({id:'scout-1',type:'SCOUT'}),new Enemy({id:'tank-1',type:'TANK'}),new Enemy({id:'guardian-1',type:'GUARDIAN'})];
+  combatSystem=new CombatSystem({player:playerModel,enemies:enemyModels,gameState:gameStateModel});
+  rhythmClock=new RhythmClock({bpm:BPM});rhythmClock.start(beatOrigin);
+  commandWordLibrary=new WordLibrary();commandSystem=new CommandSystem({combatSystem,rhythmClock,wordLibrary:commandWordLibrary});
+  activeCommandWord=null;
   score=combo=bestCombo=correct=misses=perfects=totalInputs=0;words=[];particles=[];lasers=[];bursts=[];elapsed=0;spawnTimer=spawnEvery;spawnEvery=1.65;shake=0;lastBeat=-1;
-  gameState='playing';runStart=performance.now();$('startScreen').classList.add('hidden');$('endScreen').classList.add('hidden');updateHUD();
+  gameState='playing';runStart=performance.now();$('startScreen').classList.add('hidden');$('endScreen').classList.add('hidden');updateHUD();renderEnemyPanel();
   spawnWord();
   lastFrame=performance.now();
   requestAnimationFrame(loop);
@@ -219,8 +302,12 @@ function loop(now){
  updateBeatUI();spawnTimer+=dt;if(spawnTimer>spawnEvery){spawnTimer=0;spawnWord();spawnEvery=Math.max(.88,1.65-elapsed*.006);}
  for(const w of words){w.y+=w.speed*dt;w.glow=Math.max(0,w.glow-dt);}
  const hitLine=H-145;const fallen=words.find(w=>w.y>hitLine);
- if(fallen){words=words.filter(w=>w!==fallen);misses++;failCombo();}
- if(elapsed>90){endGame();return;}
+ if(fallen){
+  words=words.filter(w=>w!==fallen);misses++;totalInputs++;
+  if(fallen===activeCommandWord){commandSystem.reset();activeCommandWord=null;}
+  combatSystem.recordMiss();failCombo();updateHUD();
+ }
+ if(elapsed>90){endGame('timeout');return;}
  if(judgementTimer>0){judgementTimer-=dt;if(judgementTimer<=0){$('judgement').style.opacity='0';$('judgement').style.transform='translate(-50%,-50%) scale(.9)';}}
  beatPulse=Math.max(0,beatPulse-dt*3);shake=Math.max(0,shake-dt*28);
  ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
