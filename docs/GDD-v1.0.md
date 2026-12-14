@@ -103,12 +103,12 @@ The initial command set contains three action types.
 | Command | Purpose | Resolution |
 |---|---|---|
 | ATTACK | Damage a hostile target | Applies rhythm-scaled attack damage |
-| HACK | Disable or remove enemy protection | Primarily removes GUARDIAN shield; may apply a short vulnerability effect |
+| HACK | Disable or remove enemy protection | Removes enemy shield; required to expose a shielded GUARDIAN to ATTACK |
 | SHIELD | Protect the player | Adds player shield up to the configured maximum |
 
 Commands are semantic actions, not merely different words in a shared score counter. The command type must be explicit in the command definition and must resolve through the combat system.
 
-The word library should provide multiple words per command category, with controlled length and difficulty. Words should be selected to avoid ambiguous target locking where possible.
+The GUARDIAN's active shield completely blocks ATTACK: an ATTACK against a shielded GUARDIAN causes no shield or HP damage. Only HACK reduces that shield. Once the shield reaches zero, normal ATTACK damage applies. A blocked ATTACK is still a completed command for command-completion scoring and rhythm feedback, but it has no combat damage effect. This makes HACK the required tactical counter rather than an optional, weaker alternative.\n\nThe word library should provide multiple words per command category, with controlled length and difficulty. Words should be selected to avoid ambiguous target locking where possible.
 
 ### Typing rules
 
@@ -169,7 +169,7 @@ Enemy behavior must be data-driven. HP, shield, damage, and attack interval belo
 
 - **SCOUT:** low durability and short attack interval; punishes neglect.
 - **TANK:** high durability and high damage; demands sustained focus.
-- **GUARDIAN:** starts protected; HACK is the intended efficient counter before ATTACK.
+- **GUARDIAN:** starts protected; its shield blocks ATTACK entirely. HACK is required to remove the shield before ATTACK can damage HP.
 
 The exact movement, attack telegraph, and target interaction are implementation details governed by the readability requirement: the player must understand which enemy is threatening them and why.
 
@@ -197,7 +197,7 @@ Feedback requirements:
 - **VICTORY:** the final encounter is cleared and the player remains alive.
 - **DEFEAT:** player HP reaches zero.
 - A run must terminate once and only once.
-- Result screen should include score, kills, accuracy, Perfect rate, best combo, damage taken, survival time, and rank.
+- Result screen should include score, kills, accuracy, Perfect rate, best combo, incoming damage, HP damage taken, shield damage absorbed, survival time, and rank.
 - Restart must reset every run-scoped state, timer, scheduled callback, input lock, enemy, and effect without accumulating listeners or audio schedulers.
 
 ## 13. UX and Accessibility
