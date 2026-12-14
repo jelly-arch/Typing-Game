@@ -85,22 +85,30 @@ export class CombatSystem {
     let event;
 
     if (action === "ATTACK") {
-      const amount = ROUND(this.config.baseAttackDamage * multiplier);
-      const result = calculateDamage({
-        hp: target.hp,
-        shield: target.shield,
-        amount,
-      });
-      target.hp = result.hp;
-      target.shield = result.shield;
-      if (result.defeated) target.status = "DEFEATED";
-      appliedAmount = result.totalApplied;
-      event = {
-        type: result.defeated ? "ENEMY_DEFEATED" : "ENEMY_DAMAGED",
-        enemyId: target.id,
-        hpDamage: result.hpDamage,
-        shieldDamage: result.shieldDamage,
-      };
+      if (target.shield > 0) {
+        // Active protection blocks ATTACK completely; only HACK can remove it.
+        event = {
+          type: "ENEMY_ATTACK_BLOCKED_BY_SHIELD",
+          enemyId: target.id,
+          remainingShield: target.shield,
+        };
+      } else {
+        const amount = ROUND(this.config.baseAttackDamage * multiplier);
+        const result = calculateDamage({
+          hp: target.hp,
+          shield: 0,
+          amount,
+        });
+        target.hp = result.hp;
+        if (result.defeated) target.status = "DEFEATED";
+        appliedAmount = result.hpDamage;
+        event = {
+          type: result.defeated ? "ENEMY_DEFEATED" : "ENEMY_DAMAGED",
+          enemyId: target.id,
+          hpDamage: result.hpDamage,
+          shieldDamage: 0,
+        };
+      }
     } else if (action === "HACK") {
       const amount = ROUND(this.config.hackDamage * multiplier);
       const shieldDamage = Math.min(target.shield, amount);
