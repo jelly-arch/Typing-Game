@@ -52,17 +52,16 @@ The initial command words are deliberately unique by first letter:
 
 They are starter data, not a final content library.
 
-## 4. Rhythm timing note — design decision required
+## 4. Rhythm judgement contract
 
-At 125 BPM, one beat is 480 ms. When judgement is measured against the *nearest* beat, the maximum possible absolute offset is half a beat: 240 ms.
+The approved initial tempo is 125 BPM (480 ms per beat). Judgement is measured against the nearest beat, so the maximum absolute offset is 240 ms.
 
-The current GDD/implementation table defines GOOD through ±300 ms and OFFBEAT only beyond ±300 ms. Therefore OFFBEAT is mathematically unreachable under nearest-beat judgement at 125 BPM. M2 currently preserves the written ±150/±300 thresholds and includes a regression test documenting this contradiction; it does not silently invent a new balance window.
+- `PERFECT`: absolute offset ≤ 150 ms.
+- `GOOD`: absolute offset > 150 ms and ≤ 210 ms.
+- `OFFBEAT`: absolute offset > 210 ms, up to the 240 ms midpoint.
+- `MISS`: wrong input, timeout, or failed command; no successful command is resolved.
 
-Before M2 is finalized, choose one explicit rule:
-- Narrow the GOOD window to a value below 240 ms (recommended starting proposal: ±210 ms), making OFFBEAT reachable near the midpoint between beats; or
-- Change the judgement reference model (for example, judge against a scheduled target beat rather than the nearest beat) and update the UX/spec accordingly.
-
-The GDD and implementation specification must be updated together with boundary tests after this decision.
+Exactly 150 ms belongs to PERFECT; exactly 210 ms belongs to GOOD. Automated tests cover both positive and negative boundaries, the midpoint, and beat wraparound. The same contract is recorded in GDD v1.0 and Implementation Specification v0.2.
 
 ## 5. Current implementation boundary
 
@@ -79,18 +78,18 @@ Implemented on this branch:
 - Native Node tests for typing, targeting, timing, and command-to-combat resolution; CI also syntax-checks the inline browser module.
 
 Not yet accepted:
-- Manual browser verification of command selection, target lock visibility, full-word completion, AudioContext alignment, mobile input, and restart.
-- Resolution of the documented OFFBEAT timing-window contradiction.
+- Manual browser acceptance reported passed by the project owner for command selection, target lock visibility, full-word completion, AudioContext alignment, mobile input, and restart.
+- The approved 210 ms GOOD ceiling is covered by deterministic positive/negative boundary tests; the project owner approved this balance rule.
 - Enemy attack scheduling and richer arena behavior remain later milestone work, not silently included in M2.
 
 ## 6. M2 exit criteria
 
-- [ ] Rhythm window contradiction resolved and documented in GDD + implementation spec.
+- [x] Rhythm judgement windows resolved and documented consistently in GDD + implementation spec.
 - [x] Browser keyboard/mobile input routes through CommandSystem; legacy per-character combat scoring has been removed.
 - [x] ATTACK/HACK target lock and command progress are surfaced in the browser UI.
 - [x] SHIELD resolves without an enemy target.
 - [x] Rhythm is judged only once on full-word completion using AudioContext time.
 - [x] CombatSystem remains the only combat-stat mutation authority.
 - [x] Automated tests cover timing, wrong/non-letter input, target invalidation, one-shot completion, and all three actions.
-- [ ] Rhythm window contradiction is resolved and documented in GDD + implementation spec.
-- [ ] User completes browser acceptance on the supported browser/device baseline.
+- [x] Rhythm window is resolved and documented in GDD + implementation spec.
+- [x] User reports browser acceptance passed on the supported browser/device baseline.
