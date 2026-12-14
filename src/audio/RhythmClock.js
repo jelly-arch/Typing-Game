@@ -1,6 +1,6 @@
 const JUDGEMENT_WINDOWS = Object.freeze({
   perfectMs: 150,
-  goodMs: 300,
+  goodMs: 210,
   boundaryEpsilonMs: 1e-7,
 });
 
