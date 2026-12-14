@@ -140,7 +140,7 @@ test("CommandSystem resolves HACK against the locked GUARDIAN target", () => {
   const result = commands.handleKey("H", 0.48);
   assert.equal(result.type, "COMMAND_RESOLVED");
   assert.equal(result.action, "HACK");
-  assert.equal(guardian.shield, 25);
+  assert.equal(guardian.shield, 17);
   assert.equal(guardian.hp, 60);
 });
 
