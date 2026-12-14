@@ -16,6 +16,19 @@ function createCombat({ player, enemyTypes = ["SCOUT"] } = {}) {
   return { combat, gameState, enemies };
 }
 
+
+test("Enemy starts defeated at zero HP and rejects invalid initial resources", () => {
+  const defeated = new Enemy({ id: "already-defeated", type: "SCOUT", startingHp: 0 });
+  assert.equal(defeated.status, "DEFEATED");
+  assert.equal(defeated.isAlive, false);
+  assert.throws(() => new Enemy({
+    id: "invalid-hp", type: "SCOUT", startingHp: 31,
+  }), RangeError);
+  assert.throws(() => new Enemy({
+    id: "invalid-shield", type: "GUARDIAN", startingShield: 41,
+  }), RangeError);
+});
+
 test("PERFECT ATTACK applies 1.5x damage and rewards energy", () => {
   const { combat, enemies } = createCombat();
   const result = combat.resolveCommand({
@@ -29,14 +42,38 @@ test("PERFECT ATTACK applies 1.5x damage and rewards energy", () => {
   assert.equal(enemies[0].status, "DEFEATED");
 });
 
-test("ATTACK consumes enemy shield before HP", () => {
+test("ATTACK is blocked by GUARDIAN shield until HACK removes it", () => {
   const { combat } = createCombat({ enemyTypes: ["GUARDIAN"] });
-  const result = combat.resolveCommand({
-    commandId: "cmd-1", action: "ATTACK", targetId: "enemy-1", judgement: "GOOD",
+  const guardian = combat.getEnemy("enemy-1");
+
+  const blocked = combat.resolveCommand({
+    commandId: "attack-blocked", action: "ATTACK", targetId: guardian.id, judgement: "GOOD",
   });
-  assert.equal(result.appliedAmount, 20);
-  assert.equal(combat.getEnemy("enemy-1").shield, 20);
-  assert.equal(combat.getEnemy("enemy-1").hp, 60);
+  assert.equal(blocked.appliedAmount, 0);
+  assert.equal(blocked.event.type, "ENEMY_ATTACK_BLOCKED_BY_SHIELD");
+  assert.equal(guardian.shield, 40);
+  assert.equal(guardian.hp, 60);
+
+  combat.resolveCommand({
+    commandId: "hack-1", action: "HACK", targetId: guardian.id, judgement: "GOOD",
+  });
+  assert.equal(guardian.shield, 25);
+  combat.resolveCommand({
+    commandId: "hack-2", action: "HACK", targetId: guardian.id, judgement: "PERFECT",
+  });
+  assert.equal(guardian.shield, 2);
+  const shieldBreak = combat.resolveCommand({
+    commandId: "hack-3", action: "HACK", targetId: guardian.id, judgement: "GOOD",
+  });
+  assert.equal(shieldBreak.event.type, "ENEMY_SHIELD_BROKEN");
+  assert.equal(guardian.shield, 0);
+  assert.equal(guardian.hp, 60);
+
+  const attack = combat.resolveCommand({
+    commandId: "attack-after-hack", action: "ATTACK", targetId: guardian.id, judgement: "GOOD",
+  });
+  assert.equal(attack.appliedAmount, 20);
+  assert.equal(guardian.hp, 40);
 });
 
 test("HACK removes GUARDIAN shield without damaging HP", () => {
@@ -105,6 +142,7 @@ test("enemy attack resolves shield before HP and cannot be applied twice", () =>
   assert.equal(result.hpDamage, 3);
   assert.equal(player.hp, 97);
   assert.equal(player.damageTaken, 8);
+  assert.equal(player.hpDamageTaken, 3);
   assert.equal(player.damageAbsorbed, 5);
   assert.deepEqual(combat.resolveEnemyAttack(attack), { ok: false, reason: "duplicate-attack" });
 });
