@@ -19,7 +19,7 @@ body{user-select:none;-webkit-user-select:none}
 .stats{display:flex;gap:clamp(12px,2.5vw,34px);text-align:right}
 .stat label{display:block;font-size:9px;letter-spacing:.18em;color:var(--muted);margin-bottom:5px}
 .stat strong{font-size:clamp(16px,2vw,24px);color:#f4ffff;text-shadow:0 0 10px rgba(53,246,255,.4);font-weight:700}
-.stat strong.pink{color:var(--pink);text-shadow:0 0 12px var(--pink)}
+.stat strong.pink{color:var(--pink);text-shadow:0 0 12px var(--pink)}.stat strong.vital{color:var(--lime)}.stat strong.danger{color:var(--pink)}
 #beatPanel{position:fixed;z-index:4;left:50%;bottom:clamp(76px,12vh,110px);transform:translateX(-50%);width:min(340px,72vw);text-align:center;pointer-events:none}
 #beatLabel{font-size:10px;letter-spacing:.28em;color:#9eb1ca;margin-bottom:10px}
 #beatTrack{height:5px;background:rgba(110,140,180,.18);border:1px solid rgba(53,246,255,.28);overflow:hidden;box-shadow:0 0 12px rgba(53,246,255,.12)}
@@ -67,6 +67,8 @@ button:active{transform:translateY(0)}
  <div class="stats">
   <div class="stat"><label>SCORE</label><strong id="score">000000</strong></div>
   <div class="stat"><label>COMBO</label><strong class="pink" id="combo">0</strong></div>
+  <div class="stat"><label>PLAYER HP</label><strong class="vital" id="playerHp">100</strong></div>
+  <div class="stat"><label>SHIELD</label><strong class="vital" id="playerShield">0</strong></div>
   <div class="stat"><label>ACCURACY</label><strong id="accuracy">100%</strong></div>
   <div class="stat"><label>BPM</label><strong>125</strong></div>
  </div>
@@ -97,6 +99,7 @@ import { CombatSystem } from "./src/combat/CombatSystem.js";
 import { RhythmClock } from "./src/audio/RhythmClock.js";
 import { WordLibrary } from "./src/typing/WordLibrary.js";
 import { CommandSystem } from "./src/typing/CommandSystem.js";
+import { EnemyAI } from "./src/ai/EnemyAI.js";
 (()=>{
 'use strict';
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
@@ -106,7 +109,7 @@ let W=innerWidth,H=innerHeight,dpr=1,lastFrame=0,gameState='ready',audio=null,ma
 let score=0,combo=0,bestCombo=0,correct=0,misses=0,perfects=0,totalInputs=0,words=[];
 let particles=[],lasers=[],bursts=[],stars=[],spawnTimer=0,spawnEvery=1.65,lastBeat=-1,beatPulse=0,shake=0,elapsed=0,runStart=0;
 let nextNoteTime=0,schedulerTimer=null,beatOrigin=0,beatCount=0,gridPulse=0,judgementTimer=0;
-let gameStateModel=null,playerModel=null,enemyModels=[],combatSystem=null,rhythmClock=null,commandSystem=null,commandWordLibrary=null,activeCommandWord=null;
+let gameStateModel=null,playerModel=null,enemyModels=[],combatSystem=null,rhythmClock=null,commandSystem=null,commandWordLibrary=null,activeCommandWord=null,enemyAI=null;
 const colors=['#35f6ff','#ff3cac','#c6ff4d','#a78bfa'];
 function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H,z:Math.random()*1.8+.2,a:Math.random()*.6+.15}));}
 addEventListener('resize',resize);resize();
@@ -161,6 +164,7 @@ function updateHUD(){
  if(combatSystem){score=combatSystem.score;combo=combatSystem.combo;}
  $('score').textContent=String(score).padStart(6,'0');$('combo').textContent=combo;
  $('accuracy').textContent=(totalInputs?Math.round(correct/totalInputs*100):100)+'%';
+ if(playerModel){const player=playerModel.snapshot();$('playerHp').textContent=player.hp;$('playerShield').textContent=player.shield;}
  renderCommandInfo();
 }
 function getTargetCandidates(action){
@@ -236,7 +240,7 @@ function handleKey(key){
 }
 function endGame(outcome='timeout'){
  gameState='ended';stopMusic();$('finalScore').textContent=score.toLocaleString();$('bestCombo').textContent=bestCombo;$('finalAccuracy').textContent=(totalInputs?Math.round(correct/totalInputs*100):100)+'%';$('perfectCount').textContent=perfects;
- $('endMessage').textContent=outcome==='victory'?'ORACLE node neutralized. The breach is complete.':'The signal window has closed. Recalibrate and try again.';
+ $('endMessage').textContent=outcome==='victory'?'ORACLE node neutralized. The breach is complete.':outcome==='defeat'?'Your firewall collapsed. The intrusion succeeded. Reboot and try again.':'The signal window has closed. Recalibrate and try again.';
  $('endScreen').classList.remove('hidden');
 }
 async function startGame(){
@@ -246,6 +250,7 @@ async function startGame(){
   if(!await startMusic())throw new Error('Audio could not be started');
   gameStateModel=new GameState();gameStateModel.start();playerModel=new Player();
   enemyModels=[new Enemy({id:'scout-1',type:'SCOUT'}),new Enemy({id:'tank-1',type:'TANK'}),new Enemy({id:'guardian-1',type:'GUARDIAN'})];
+  enemyAI=new EnemyAI();enemyModels.forEach(enemy=>enemyAI.register(enemy.snapshot(),0));
   combatSystem=new CombatSystem({player:playerModel,enemies:enemyModels,gameState:gameStateModel});
   rhythmClock=new RhythmClock({bpm:BPM});rhythmClock.start(beatOrigin);
   commandWordLibrary=new WordLibrary();commandSystem=new CommandSystem({combatSystem,rhythmClock,wordLibrary:commandWordLibrary});
@@ -299,6 +304,17 @@ function updateBeatUI(){
 }
 function loop(now){
  if(gameState!=='playing')return;const dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;elapsed=(now-runStart)/1000;
+ const intents=enemyAI.update(elapsed,enemyModels.map(enemy=>enemy.snapshot()));
+ for(const intent of intents){
+  const attack=combatSystem.resolveEnemyAttack({enemyId:intent.enemyId,attackId:intent.attackId});
+  if(attack.ok){
+   shake=Math.max(shake,attack.hpDamage>0?13:7);
+   showJudge(attack.hpDamage>0?'INTRUSION // HP -'+attack.hpDamage:'SHIELD HIT // -'+attack.shieldDamage,'#ff315b');
+   if(audio&&audio.state==='running'){const t=audio.currentTime;noiseHit(t,.13,.18,420);tone(t,attack.hpDamage>0?78:180,.16,'sawtooth',.08,-35);}
+   updateHUD();
+  }
+ }
+ if(gameStateModel.value==='DEFEAT'){endGame('defeat');return;}
  updateBeatUI();spawnTimer+=dt;if(spawnTimer>spawnEvery){spawnTimer=0;spawnWord();spawnEvery=Math.max(.88,1.65-elapsed*.006);}
  for(const w of words){w.y+=w.speed*dt;w.glow=Math.max(0,w.glow-dt);}
  const hitLine=H-145;const fallen=words.find(w=>w.y>hitLine);
