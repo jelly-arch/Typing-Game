@@ -126,15 +126,15 @@ CombatSystem is the only authority allowed to mutate combat values.
 1. Validate that the run is PLAYING.
 2. Validate the target exists and is alive.
 3. Compute base damage × rhythm multiplier.
-4. Apply damage to target shield first, then HP, using one documented enemy damage rule.
-5. Award score/energy/combo according to the result policy.
+4. If the target has active protection, ATTACK is blocked completely and causes no shield or HP damage. For GUARDIAN, only HACK can reduce its shield. Once protection reaches zero, ATTACK applies rhythm-scaled damage to HP.
+5. A blocked ATTACK remains a completed typed command for completion score and rhythm feedback, but applies no combat damage. Award score/energy/combo according to the command-completion policy.
 6. Emit combat events for renderer/UI/audio feedback.
 7. If target HP reaches zero, mark it defeated exactly once.
 
 ### HACK
 1. Validate the target and command.
 2. Apply HACK output to enemy shield or protection state.
-3. For GUARDIAN, shield removal exposes the enemy to normal ATTACK.
+3. For GUARDIAN, HACK is the only action that reduces the active shield; ATTACK cannot damage the shield or pass through it. Once shield reaches zero, normal ATTACK can damage HP.
 4. HACK must not accidentally damage unrelated targets.
 5. Emit shield-break/vulnerability events.
 
@@ -147,11 +147,11 @@ CombatSystem is the only authority allowed to mutate combat values.
 ### Incoming damage
 1. Resolve incoming damage against player shield first.
 2. Apply remaining damage to HP.
-3. Track total damage taken.
+3. Track total incoming damage, actual HP damage, and shield damage absorbed as separate statistics.
 4. If HP reaches zero, request DEFEAT through GameState.
 5. Ensure a single enemy attack event cannot be applied twice.
 
-The exact interaction of HACK damage with an unshielded enemy should be defined as a deliberate rule; default v0.2 behavior is that HACK primarily removes protection and does not replace ATTACK as the damage command.
+The exact interaction of HACK with an unshielded enemy is deliberate: HACK has no damage effect when no shield remains and does not replace ATTACK as the HP damage command. Enemy initial HP/shield values must be validated; an enemy initialized with zero HP is DEFEATED immediately.
 
 ## 6. Typing and Targeting Contract
 
@@ -188,7 +188,7 @@ Enemy behavior must be separated from rendering. Enemy updates produce intent/ev
 Initial behavior:
 - SCOUT attacks frequently and has low HP.
 - TANK attacks slowly but deals heavy damage.
-- GUARDIAN has an initial shield and encourages HACK.
+- GUARDIAN has an initial shield that fully blocks ATTACK; HACK is required to remove it before normal ATTACK can damage HP.
 
 WaveDirector controls spawn timing and composition for a nominal 180-second run. It must not directly mutate enemy/player combat statistics. It requests spawns through EnemyFactory/Game.
 
