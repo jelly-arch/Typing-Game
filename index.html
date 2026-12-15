@@ -100,6 +100,7 @@ import { RhythmClock } from "./src/audio/RhythmClock.js";
 import { WordLibrary } from "./src/typing/WordLibrary.js";
 import { CommandSystem } from "./src/typing/CommandSystem.js";
 import { EnemyAI } from "./src/ai/EnemyAI.js";
+import { PacingDirector } from "./src/pacing/PacingDirector.js";
 (()=>{
 'use strict';
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
@@ -107,9 +108,9 @@ const $=id=>document.getElementById(id);
 const BPM=125,BEAT=60/BPM;
 let W=innerWidth,H=innerHeight,dpr=1,lastFrame=0,gameState='ready',audio=null,master=null,noiseBuffer=null;
 let score=0,combo=0,bestCombo=0,correct=0,misses=0,perfects=0,totalInputs=0,words=[];
-let particles=[],lasers=[],bursts=[],stars=[],spawnTimer=0,spawnEvery=1.65,lastBeat=-1,beatPulse=0,shake=0,elapsed=0,runStart=0;
+let particles=[],lasers=[],bursts=[],stars=[],lastBeat=-1,beatPulse=0,shake=0,elapsed=0,runStart=0;
 let nextNoteTime=0,schedulerTimer=null,beatOrigin=0,beatCount=0,gridPulse=0,judgementTimer=0;
-let gameStateModel=null,playerModel=null,enemyModels=[],combatSystem=null,rhythmClock=null,commandSystem=null,commandWordLibrary=null,activeCommandWord=null,enemyAI=null;
+let gameStateModel=null,playerModel=null,enemyModels=[],combatSystem=null,rhythmClock=null,commandSystem=null,commandWordLibrary=null,activeCommandWord=null,enemyAI=null,pacingDirector=null,nextCommandSequence=0;
 const colors=['#35f6ff','#ff3cac','#c6ff4d','#a78bfa'];
 function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);stars=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H,z:Math.random()*1.8+.2,a:Math.random()*.6+.15}));}
 addEventListener('resize',resize);resize();
@@ -158,7 +159,7 @@ function spawnWord(){
  const definitions=commandWordLibrary.list();
  const definition=definitions[Math.floor(Math.random()*definitions.length)];
  const word=definition.word;const size=Math.max(19,Math.min(30,W*.027));const width=word.length*size*.68;
- words.push({word,action:definition.action,index:0,x:30+Math.random()*Math.max(20,W-width-60),y:-30,speed:38+Math.random()*19+Math.min(elapsed*.45,28),size,color:definition.action==='ATTACK'?'#35f6ff':definition.action==='HACK'?'#ff3cac':'#c6ff4d',locked:false,glow:0});
+ return {presentationId:'presentation-'+(++nextCommandSequence),word,action:definition.action,index:0,x:Math.max(24,(W-width)/2),y:H*.48,size,color:definition.action==='ATTACK'?'#35f6ff':definition.action==='HACK'?'#ff3cac':'#c6ff4d',locked:false,glow:0};
 }
 function updateHUD(){
  if(combatSystem){score=combatSystem.score;combo=combatSystem.combo;}
@@ -189,7 +190,7 @@ function renderEnemyPanel(){
 function renderCommandInfo(){
  const command=commandSystem?.snapshot().command;
  const targetId=commandSystem?.snapshot().target.targetId??null;
- $('currentCommand').textContent=command?('COMMAND // '+command.word+'  '+command.index+'/'+command.word.length):'COMMAND // WAITING';
+ const phase=pacingDirector?.snapshot().phase??'IDLE';const presented=words[0];$('currentCommand').textContent=presented?((phase==='ACTIVE'?'ACTIVE':phase)+' // '+presented.word+(command?'  '+command.index+'/'+command.word.length:'')):'COMMAND // WAITING';
  const target=enemyModels.find(enemy=>enemy.id===targetId);
  $('currentTarget').textContent='TARGET // '+(target?target.type+' · '+target.id:'NONE');
  renderEnemyPanel();
@@ -204,7 +205,7 @@ function completeWord(w,result){
 }
 function fireLaser(w,x,y){lasers.push({x1:x,y1:y,x2:w.x+w.index*w.size*.68,y2:w.y,life:.18,max:.18,color:w.color});}
 function handleKey(key){
- if(gameState!=='playing'||! /^[a-z]$/i.test(key))return;
+ if(gameState!=='playing'||pacingDirector?.snapshot().phase!=='ACTIVE'||! /^[a-z]$/i.test(key))return;
  const letter=key.toUpperCase();
  if(!activeCommandWord){
   const candidate=words.filter(word=>word.word[0]===letter).sort((a,b)=>b.y-a.y)[0];
@@ -231,7 +232,7 @@ function handleKey(key){
  const px=completedWord.x+completedWord.word.length*completedWord.size*.32;
  burstAt(px,completedWord.y,completedWord.color,24);fireLaser(completedWord,W/2,H-95);
  completeWord(completedWord,result);
- words=words.filter(word=>word!==completedWord);activeCommandWord=null;
+ const nextWord=spawnWord();pacingDirector.complete(completedWord.presentationId,elapsed,nextWord.presentationId);words=[nextWord];activeCommandWord=null;
  score=combatSystem.score;combo=combatSystem.combo;bestCombo=Math.max(bestCombo,combo);
  updateHUD();renderEnemyPanel();
  if(enemyModels.length>0&&enemyModels.every(enemy=>!enemy.isAlive)){
@@ -255,10 +256,10 @@ async function startGame(){
   combatSystem=new CombatSystem({player:playerModel,enemies:enemyModels,gameState:gameStateModel});
   rhythmClock=new RhythmClock({bpm:BPM});rhythmClock.start(beatOrigin);
   commandWordLibrary=new WordLibrary();commandSystem=new CommandSystem({combatSystem,rhythmClock,wordLibrary:commandWordLibrary});
-  activeCommandWord=null;
-  score=combo=bestCombo=correct=misses=perfects=totalInputs=0;words=[];particles=[];lasers=[];bursts=[];elapsed=0;spawnTimer=spawnEvery;spawnEvery=1.65;shake=0;lastBeat=-1;
+  activeCommandWord=null;pacingDirector=new PacingDirector();nextCommandSequence=0;
+  score=combo=bestCombo=correct=misses=perfects=totalInputs=0;words=[];particles=[];lasers=[];bursts=[];elapsed=0;shake=0;lastBeat=-1;
   gameState='playing';runStart=performance.now();$('startScreen').classList.add('hidden');$('endScreen').classList.add('hidden');updateHUD();renderEnemyPanel();
-  spawnWord();
+  const firstWord=spawnWord();words=[firstWord];pacingDirector.start(firstWord.presentationId,0);
   lastFrame=performance.now();
   requestAnimationFrame(loop);
  }catch(error){
@@ -281,7 +282,9 @@ function drawBackground(dt){
  ctx.strokeStyle='rgba(255,60,172,.12)';ctx.beginPath();ctx.moveTo(0,horizon);ctx.lineTo(W,horizon);ctx.stroke();
 }
 function drawWords(){
+ const phase=pacingDirector?.snapshot().phase;if(phase==='REST'||phase==='RESOLVE')return;
  for(const w of words){
+  ctx.globalAlpha=phase==='PREPARE'?.48:1;
   ctx.save();ctx.font='bold '+w.size+'px Consolas,monospace';ctx.textBaseline='middle';ctx.shadowBlur=18;ctx.shadowColor=w.color;
   const prefix=w.word.slice(0,w.index),remain=w.word.slice(w.index),x=w.x;
   if(prefix){ctx.fillStyle='rgba(255,255,255,.34)';ctx.fillText(prefix,x,w.y);}
@@ -290,6 +293,7 @@ function drawWords(){
   if(w.index>0){ctx.fillStyle='#c6ff4d';ctx.fillRect(x,w.y+w.size*.72,ctx.measureText(prefix).width,2);}
   ctx.restore();
  }
+ ctx.globalAlpha=1;
 }
 function drawEffects(dt){
  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.pow(.08,dt);p.vy*=Math.pow(.08,dt);p.life-=dt;ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=12;ctx.fillRect(p.x,p.y,p.size,p.size);}
@@ -316,20 +320,14 @@ function loop(now){
   }
  }
  if(gameStateModel.value==='DEFEAT'){endGame('defeat');return;}
- updateBeatUI();spawnTimer+=dt;if(spawnTimer>spawnEvery){spawnTimer=0;spawnWord();spawnEvery=Math.max(.88,1.65-elapsed*.006);}
- for(const w of words){w.y+=w.speed*dt;w.glow=Math.max(0,w.glow-dt);}
- const hitLine=H-145;const fallen=words.find(w=>w.y>hitLine);
- if(fallen){
-  words=words.filter(w=>w!==fallen);misses++;totalInputs++;
-  if(fallen===activeCommandWord){commandSystem.reset();activeCommandWord=null;}
-  combatSystem.recordMiss();failCombo();updateHUD();
- }
+ updateBeatUI();
+ const pacingEvents=pacingDirector.update(elapsed);if(pacingEvents.length)renderCommandInfo();
+ for(const w of words){w.glow=Math.max(0,w.glow-dt);}
  if(elapsed>90){endGame('timeout');return;}
  if(judgementTimer>0){judgementTimer-=dt;if(judgementTimer<=0){$('judgement').style.opacity='0';$('judgement').style.transform='translate(-50%,-50%) scale(.9)';}}
  beatPulse=Math.max(0,beatPulse-dt*3);shake=Math.max(0,shake-dt*28);
  ctx.save();if(shake>0)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
  drawBackground(dt);
- ctx.strokeStyle='rgba(255,60,172,.5)';ctx.shadowColor='#ff3cac';ctx.shadowBlur=12;ctx.setLineDash([7,10]);ctx.beginPath();ctx.moveTo(0,hitLine);ctx.lineTo(W,hitLine);ctx.stroke();ctx.setLineDash([]);ctx.shadowBlur=0;
  drawWords();drawEffects(dt);
  ctx.restore();
  requestAnimationFrame(loop);
