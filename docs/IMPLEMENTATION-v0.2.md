@@ -112,8 +112,8 @@ All tuning values must be centralized in configuration files.
 | Judgement | Window | Output multiplier | Energy reward |
 |---|---:|---:|---:|
 | PERFECT | ±150 ms | 1.5 | 15 |
-| GOOD | >150 ms to ±300 ms | 1.0 | 10 |
-| OFFBEAT | >300 ms | 0.8 | 5 |
+| GOOD | >150 ms to ±210 ms | 1.0 | 10 |
+| OFFBEAT | >210 ms (maximum ±240 ms) | 0.8 | 5 |
 | MISS | Invalid/expired command | 0 | 0 |
 
 The judgement function must define inclusive/exclusive boundaries explicitly. It must use the authoritative RhythmClock, not wall-clock timestamps from UI code.
@@ -407,9 +407,9 @@ Tests should be deterministic and avoid depending on real browser audio timing w
 - Connect command completion to RhythmClock and CombatSystem.
 
 ### Stage 4 — Enemy behavior
-- Implement SCOUT, TANK, GUARDIAN behavior.
-- Add attack telegraphs and bounded enemy scheduling.
-- Test damage and defeat paths.
+- **M3.1:** Add deterministic SCOUT/TANK/GUARDIAN attack scheduling; emit attack intents and resolve them only through CombatSystem; verify shield/HP damage and DEFEAT.
+- **M3.2:** Add readable telegraphs, wind-up/cancellation policy, and archetype-specific behavior.
+- Test cadence, damage, defeat, and restart behavior.
 
 ### Stage 5 — Arena and HUD
 - Render enemies, health/shield states, player resources, target lock, and command progress.
@@ -464,6 +464,6 @@ Passing unit tests alone does not constitute browser acceptance. Any untested br
 
 ## 18. Immediate Next Work
 
-Begin with **M1 — Combat Core** after the documentation baseline is reviewed. The first implementation slice should introduce deterministic Player/Enemy models, GameState transitions, and CombatSystem rules with unit tests. It should not yet attempt the complete three-minute arena or full visual redesign.
+M1 — Combat Core and M2 — Command System are implemented and merged. Continue with **M3.1 — Enemy AI** on a feature branch: deterministic per-enemy attack cadence, immutable attack intents, CombatSystem-only incoming damage resolution, player HP/shield HUD, defeat handling, and restart-safe scheduling.
 
-The existing single-file prototype remains the runnable baseline until the modular implementation has demonstrated feature parity for the preserved audio/rhythm/typing/rendering behavior.
+Do not combine M3.1 with telegraph animation, WaveDirector, or a broad rendering refactor. Those remain separate slices. The existing single-file browser prototype remains the runnable integration surface while the rules continue to be extracted into independently testable ES modules.
