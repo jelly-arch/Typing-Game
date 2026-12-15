@@ -73,8 +73,8 @@ export class PacingDirector {
     // completion-driven and therefore deliberately stops automatic progress.
     while (this.phase !== "IDLE" && this.phase !== "ACTIVE") {
       const duration = this.#durationFor(this.phase);
-      const boundary = this.phaseStartedAt + duration;
-      if (nowSeconds < boundary) break;
+      const boundary = Number((this.phaseStartedAt + duration).toFixed(9));
+      if (nowSeconds + 1e-9 < boundary) break;
 
       if (this.phase === "PREPARE") {
         this.#setPhase("ACTIVE", boundary, this.commandId);
