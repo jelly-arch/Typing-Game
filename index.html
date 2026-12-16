@@ -108,7 +108,7 @@ const $=id=>document.getElementById(id);
 const BPM=125,BEAT=60/BPM;
 let W=innerWidth,H=innerHeight,dpr=1,lastFrame=0,gameState='ready',audio=null,master=null,noiseBuffer=null;
 let score=0,combo=0,bestCombo=0,correct=0,misses=0,perfects=0,totalInputs=0,words=[];
-let particles=[],lasers=[],bursts=[],stars=[],lastBeat=-1,beatPulse=0,shake=0,elapsed=0,runStart=0;
+let particles=[],lasers=[],bursts=[],stars=[],lastBeat=-1,beatPulse=0,shake=0,elapsed=0;
 let nextNoteTime=0,schedulerTimer=null,beatOrigin=0,beatCount=0,gridPulse=0,judgementTimer=0,rhythmUsesAudioClock=false;
 let gameStateModel=null,playerModel=null,enemyModels=[],combatSystem=null,rhythmClock=null,commandSystem=null,commandWordLibrary=null,activeCommandWord=null,enemyAI=null,pacingDirector=null,nextCommandSequence=0;
 const colors=['#35f6ff','#ff3cac','#c6ff4d','#a78bfa'];
