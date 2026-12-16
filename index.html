@@ -272,9 +272,8 @@ async function startGame(){
   commandWordLibrary=new WordLibrary();commandSystem=new CommandSystem({combatSystem,rhythmClock,wordLibrary:commandWordLibrary});
   activeCommandWord=null;pacingDirector=new PacingDirector();nextCommandSequence=0;
   score=combo=bestCombo=correct=misses=perfects=totalInputs=0;words=[];particles=[];lasers=[];bursts=[];elapsed=0;shake=0;lastBeat=-1;
-  gameState='playing';runStart=performance.now();$('startScreen').classList.add('hidden');$('endScreen').classList.add('hidden');updateHUD();renderEnemyPanel();
+  gameState='playing';elapsed=0;lastFrame=performance.now();$('startScreen').classList.add('hidden');$('endScreen').classList.add('hidden');updateHUD();renderEnemyPanel();
   const firstWord=spawnWord();words=[firstWord];pacingDirector.start(firstWord.presentationId,0);
-  lastFrame=performance.now();
   requestAnimationFrame(loop);
  }catch(error){
   console.error('Game start failed:',error);
@@ -321,10 +320,23 @@ function drawEffects(dt){
 }
 function updateBeatUI(){
  if(gameState!=='playing')return;const b=beatInfo();$('beatFill').style.width=(b.phase*100)+'%';const ring=$('beatRing');const dist=Math.min(1,Math.abs(b.delta)/BEAT);ring.style.transform='translateX(-50%) scale('+(1+(.8-dist)*.55)+')';ring.style.opacity=String(.35+dist*.65);
- const beat=Math.round((audio.currentTime-beatOrigin)/BEAT);if(beat!==lastBeat){lastBeat=beat;beatPulse=1;}
+ const beat=Math.round((getRhythmTime()-beatOrigin)/BEAT);if(beat!==lastBeat){lastBeat=beat;beatPulse=1;}
 }
 function loop(now){
- if(gameState!=='playing')return;const dt=Math.min((now-lastFrame)/1000,.04);lastFrame=now;elapsed=(now-runStart)/1000;
+ if(gameState!=='playing')return;
+ // Keep simulation time independent from wall-clock origins and audio availability.
+ // requestAnimationFrame timestamps should be finite, but fall back defensively.
+ const frameNow=Number.isFinite(now)?now:performance.now();
+ const previousFrame=Number.isFinite(lastFrame)?lastFrame:frameNow;
+ const rawDt=(frameNow-previousFrame)/1000;
+ const dt=Number.isFinite(rawDt)?Math.min(Math.max(rawDt,0),.04):0;
+ lastFrame=frameNow;
+ elapsed+=dt;
+ if(!Number.isFinite(elapsed)||elapsed<0){
+  console.error('Invalid simulation clock; stopping run safely:',{frameNow,previousFrame,rawDt,elapsed});
+  gameState='error';
+  return;
+ }
  const intents=enemyAI.update(elapsed,enemyModels.map(enemy=>enemy.snapshot()));
  for(const intent of intents){
   const attack=combatSystem.resolveEnemyAttack({enemyId:intent.enemyId,attackId:intent.attackId});
